@@ -1,0 +1,6 @@
+{
+  "name": "Tracks Towards Target",
+  "description": "A comprehensive behavior tracking and portal system for special education teachers and parents, featuring customizable score systems, student schedules, goal tracking, Grow/Glow summaries, timers, break logs, interactive charts, and PDF generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

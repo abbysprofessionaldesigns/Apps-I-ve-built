@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is logged in
+    function isLoggedIn() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if the user is the owner
+    function isOwner(userId) {
+      return isLoggedIn() && request.auth.uid == userId;
+    }
+
+    // Helper function to check if the user is a registered co-teacher of this workspace
+    function isCoTeacher(userId) {
+      return isLoggedIn() && 
+        exists(/databases/$(database)/documents/teachers/$(userId)) &&
+        (request.auth.token.email in get(/databases/$(database)/documents/teachers/$(userId)).data.coTeachersEmails ||
+         request.auth.token.email.toLowerCase() in get(/databases/$(database)/documents/teachers/$(userId)).data.coTeachersEmails);
+    }
+
+    // Check if user has read/write access to the workspace (either owner or co-teacher)
+    function hasWorkspaceAccess(userId) {
+      return isOwner(userId) || isCoTeacher(userId);
+    }
+
+    match /students/{studentId} {
+      allow create: if isLoggedIn() && hasWorkspaceAccess(request.resource.data.userId);
+      allow update, delete: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+      allow read: if (isLoggedIn() && hasWorkspaceAccess(resource.data.userId)) || resource == null || resource.data.parentCode != null;
+    }
+
+    match /behaviorLogs/{logId} {
+      allow create: if isLoggedIn() && hasWorkspaceAccess(request.resource.data.userId);
+      allow update, delete: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+      allow read: if (isLoggedIn() && hasWorkspaceAccess(resource.data.userId)) || resource == null || resource.data.studentId != null;
+    }
+
+    match /growGlowDaily/{ggId} {
+      allow create: if isLoggedIn() && hasWorkspaceAccess(request.resource.data.userId);
+      allow update, delete: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+      allow read: if (isLoggedIn() && hasWorkspaceAccess(resource.data.userId)) || resource == null || resource.data.studentId != null;
+    }
+
+    match /breakLogs/{breakId} {
+      allow create: if isLoggedIn() && hasWorkspaceAccess(request.resource.data.userId);
+      allow update: if (isLoggedIn() && hasWorkspaceAccess(resource.data.userId)) || resource.data.studentId != null; // parent can reply
+      allow delete: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+      allow read: if (isLoggedIn() && hasWorkspaceAccess(resource.data.userId)) || resource == null || resource.data.studentId != null;
+    }
+
+    match /timerLogs/{timerId} {
+      allow create: if isLoggedIn() && hasWorkspaceAccess(request.resource.data.userId);
+      allow update, delete: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+      allow read: if (isLoggedIn() && hasWorkspaceAccess(resource.data.userId)) || resource == null || resource.data.studentId != null;
+    }
+
+    match /emails/{emailId} {
+      allow create: if isLoggedIn() && hasWorkspaceAccess(request.resource.data.userId);
+      allow update, delete: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+      allow read: if (isLoggedIn() && hasWorkspaceAccess(resource.data.userId)) || resource == null || resource.data.studentId != null;
+    }
+
+    match /parentContactLogs/{logId} {
+      allow create: if isLoggedIn() && hasWorkspaceAccess(request.resource.data.userId);
+      allow update, delete: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+      allow read: if isLoggedIn() && hasWorkspaceAccess(resource.data.userId);
+    }
+
+    match /teachers/{teacherId} {
+      allow read: if isLoggedIn() && (
+        request.auth.uid == teacherId ||
+        (resource != null && request.auth.token.email != null && (
+          request.auth.token.email in resource.data.coTeachersEmails ||
+          request.auth.token.email.toLowerCase() in resource.data.coTeachersEmails
+        ))
+      );
+      allow write: if isLoggedIn() && (
+        request.auth.uid == teacherId ||
+        (resource != null && request.auth.token.email != null && (
+          request.auth.token.email in resource.data.coTeachersEmails ||
+          request.auth.token.email.toLowerCase() in resource.data.coTeachersEmails
+        ))
+      );
+    }
+  }
+}
